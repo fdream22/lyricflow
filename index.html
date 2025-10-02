@@ -1,0 +1,1441 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LyricFlow - Lirik Lagu Realtime</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Animate.css -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css">
+    <style>
+        .lyric-line {
+            transition: all 0.3s ease;
+            min-height: 3rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0.5rem 1rem;
+        }
+        .lyric-line.active {
+            transform: scale(1.05);
+        }
+        .scrollbar-hide {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .scrollbar-hide::-webkit-scrollbar {
+            display: none;
+        }
+        .glass-effect {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .yt-music-bg {
+            background: #0f0f0f;
+        }
+        .yt-music-card {
+            background: #1f1f1f;
+            border: 1px solid #2f2f2f;
+        }
+        .yt-music-text {
+            color: #ffffff;
+        }
+        .yt-music-text-secondary {
+            color: #aaaaaa;
+        }
+        .yt-music-accent {
+            color: #ff0000;
+        }
+        .yt-music-accent-bg {
+            background: #ff0000;
+        }
+        .yt-music-hover:hover {
+            background: #2a2a2a;
+        }
+        /* Fix untuk scroll yang tidak mempengaruhi lirik */
+        .lyrics-scroll-container {
+            overscroll-behavior: contain;
+            height: 400px;
+            position: relative;
+        }
+        /* Smooth transitions */
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* Highlight effect for clicked lyrics */
+        .lyric-line.highlight {
+            background-color: rgba(255, 0, 0, 0.2);
+            transition: background-color 0.3s ease;
+        }
+        /* Center alignment for lyrics container */
+        .lyrics-content {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 150px 0;
+        }
+        /* Special styling for music icons */
+        .music-icon-section {
+            opacity: 0.5;
+            transition: opacity 0.3s ease;
+            min-height: 4rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .music-icon-section:hover {
+            opacity: 0.8;
+        }
+        /* Ensure proper centering of active lyric */
+        .active-lyric-container {
+            min-height: 4rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        /* Minimized player styles */
+        .player-minimized {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            padding: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+        .player-minimized .player-content {
+            display: none;
+        }
+        .player-minimized #play-btn {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+        }
+        /* Thumbnail overlay */
+        .thumbnail-overlay {
+            position: absolute;
+            top: -30px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 50px;
+            height: 50px;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            border: 2px solid #ff0000;
+            transition: all 0.3s ease;
+            z-index: 10;
+        }
+        .thumbnail-overlay:hover {
+            transform: translateX(-50%) scale(1.1);
+        }
+        .thumbnail-overlay img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        /* Custom scrollbar */
+        .lyrics-scroll-container::-webkit-scrollbar {
+            width: 6px;
+        }
+        .lyrics-scroll-container::-webkit-scrollbar-track {
+            background: #1f1f1f;
+            border-radius: 3px;
+        }
+        .lyrics-scroll-container::-webkit-scrollbar-thumb {
+            background: #ff0000;
+            border-radius: 3px;
+        }
+        .lyrics-scroll-container::-webkit-scrollbar-thumb:hover {
+            background: #cc0000;
+        }
+        /* Progress bar styling */
+        .progress-container {
+            background: #2f2f2f;
+        }
+        .progress-bar {
+            background: #ff0000;
+        }
+        /* Music note animation */
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+        .music-note-float {
+            animation: float 3s ease-in-out infinite;
+        }
+        /* Cover art styling */
+        .cover-art {
+            transition: all 0.3s ease;
+        }
+        .cover-art:hover {
+            transform: scale(1.05);
+        }
+        .cover-placeholder {
+            background: linear-gradient(135deg, #ff0000, #cc0000);
+        }
+        /* Tab styling */
+        .tab-button {
+            transition: all 0.3s ease;
+        }
+        .tab-button.active {
+            background: #ff0000;
+            color: white;
+        }
+        .tab-button:not(.active):hover {
+            background: #2a2a2a;
+        }
+        /* Loading skeleton */
+        .skeleton {
+            background: linear-gradient(90deg, #2a2a2a 25%, #333 50%, #2a2a2a 75%);
+            background-size: 200% 100%;
+            animation: loading 1.5s infinite;
+        }
+        @keyframes loading {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+        /* Pulse animation for thumbnail */
+        @keyframes pulse {
+            0%, 100% { transform: translateX(-50%) scale(1); }
+            50% { transform: translateX(-50%) scale(1.05); }
+        }
+        .thumbnail-pulse {
+            animation: pulse 2s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="yt-music-bg min-h-screen yt-music-text">
+    <div class="container mx-auto px-4 py-6 max-w-4xl">
+        <!-- Sticky Search Header -->
+        <header class="sticky top-0 z-50 mb-6 yt-music-card rounded-2xl p-4 shadow-lg">
+            <div class="flex flex-col md:flex-row gap-4 items-center">
+                <div class="flex items-center space-x-2">
+                    <i class="fas fa-music text-2xl yt-music-accent"></i>
+                    <h1 class="text-2xl font-bold bg-gradient-to-r from-red-500 to-red-600 bg-clip-text text-transparent">
+                        LyricFlow
+                    </h1>
+                </div>
+                
+                <div class="flex-1 relative w-full">
+                    <div class="relative">
+                        <input 
+                            type="text" 
+                            id="search-input"
+                            placeholder="Cari lagu, artis, atau album..."
+                            class="w-full pl-10 pr-12 py-3 rounded-xl bg-[#2a2a2a] border border-[#3f3f3f] yt-music-text placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent"
+                        >
+                        <i class="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
+                        <button id="clear-search" class="absolute right-10 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-200 transition-colors duration-200 hidden">
+                            <i class="fas fa-times"></i>
+                        </button>
+                        <button id="search-btn" class="absolute right-2 top-1/2 transform -translate-y-1/2 yt-music-accent-bg hover:bg-red-600 text-white px-4 py-1.5 rounded-lg transition-all duration-200">
+                            Cari
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="space-y-6">
+            <!-- Tabs Navigation -->
+            <div id="tabs-navigation" class="flex space-x-2">
+                <button id="tab-search" class="tab-button active px-4 py-2 rounded-lg font-medium transition-all duration-200">
+                    <i class="fas fa-search mr-2"></i>Pencarian
+                </button>
+                <button id="tab-recent" class="tab-button px-4 py-2 rounded-lg font-medium transition-all duration-200">
+                    <i class="fas fa-history mr-2"></i>Terbaru
+                </button>
+                <button id="tab-suggested" class="tab-button px-4 py-2 rounded-lg font-medium transition-all duration-200">
+                    <i class="fas fa-fire mr-2"></i>Rekomendasi
+                </button>
+            </div>
+
+            <!-- Lyrics Container -->
+            <div id="lyrics-container" class="hidden">
+                <div class="yt-music-card rounded-2xl p-6 shadow-lg mb-4">
+                    <div class="flex flex-col md:flex-row items-center md:items-start gap-6 mb-6">
+                        <!-- Cover Art -->
+                        <div class="flex-shrink-0">
+                            <div id="cover-art" class="cover-art w-32 h-32 rounded-xl shadow-lg overflow-hidden">
+                                <div class="cover-placeholder w-full h-full rounded-xl flex items-center justify-center">
+                                    <i class="fas fa-music text-white text-3xl"></i>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Song Info -->
+                        <div class="text-center md:text-left flex-1">
+                            <h2 id="song-title" class="text-2xl font-bold mb-2"></h2>
+                            <p id="song-artist" class="yt-music-text-secondary text-lg mb-2"></p>
+                            <p id="song-album" class="text-gray-500"></p>
+                        </div>
+                    </div>
+                    
+                    <!-- Fixed scroll container dengan overscroll-behavior -->
+                    <div class="lyrics-scroll-container max-h-96 overflow-y-auto scrollbar-hide p-4 rounded-xl bg-[#1a1a1a]">
+                        <div id="lyrics" class="lyrics-content space-y-4 text-lg leading-relaxed">
+                            <!-- Lyrics will be populated here -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sticky Player -->
+            <div id="player-container" class="sticky bottom-4 z-40 hidden animate__animated animate__fadeInUp">
+                <div id="player" class="yt-music-card rounded-2xl p-4 shadow-2xl border border-[#2f2f2f] transition-all duration-300">
+                    <div class="player-content">
+                        <div class="flex items-center justify-between mb-3">
+                            <div class="flex items-center space-x-3 min-w-0 flex-1">
+                                <div id="player-cover" class="w-12 h-12 rounded-lg shadow-lg overflow-hidden flex-shrink-0">
+                                    <div class="cover-placeholder w-full h-full flex items-center justify-center">
+                                        <i class="fas fa-music text-white text-sm"></i>
+                                    </div>
+                                </div>
+                                <div class="min-w-0 flex-1">
+                                    <h3 id="player-song-title" class="font-semibold truncate"></h3>
+                                    <p id="player-song-artist" class="text-sm yt-music-text-secondary truncate"></p>
+                                </div>
+                            </div>
+                            
+                            <div class="flex items-center space-x-3">
+                                <button id="minimize-btn" class="w-8 h-8 bg-[#2a2a2a] hover:bg-[#3a3a3a] rounded-full flex items-center justify-center transition-all duration-200">
+                                    <i class="fas fa-minus text-gray-400 text-sm"></i>
+                                </button>
+                                <button id="play-btn" class="w-12 h-12 yt-music-accent-bg hover:bg-red-600 rounded-full flex items-center justify-center shadow-lg transition-all duration-200 hover:scale-105">
+                                    <i class="fas fa-play text-white"></i>
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <!-- Progress Bar -->
+                        <div class="space-y-2">
+                            <div class="flex justify-between text-sm yt-music-text-secondary">
+                                <span id="current-time">0:00</span>
+                                <span id="duration">0:00</span>
+                            </div>
+                            <div id="progress-container" class="h-2 progress-container rounded-full overflow-hidden cursor-pointer">
+                                <div id="progress-bar" class="h-full progress-bar rounded-full w-0 transition-all duration-100"></div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Minimized Player -->
+                    <div id="minimized-player" class="hidden">
+                        <!-- Thumbnail Overlay -->
+                        <div id="thumbnail-overlay" class="thumbnail-overlay thumbnail-pulse">
+                            <div class="cover-placeholder w-full h-full flex items-center justify-center">
+                                <i class="fas fa-music text-white text-sm"></i>
+                            </div>
+                        </div>
+                        
+                        <!-- Play Button -->
+                        <button id="minimized-play-btn" class="w-full h-full yt-music-accent-bg hover:bg-red-600 rounded-full flex items-center justify-center shadow-lg transition-all duration-200 relative">
+                            <i class="fas fa-play text-white text-xl"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Loading State -->
+            <div id="loading" class="hidden">
+                <div class="yt-music-card rounded-2xl p-8 text-center fade-in">
+                    <div class="flex justify-center mb-4">
+                        <div class="w-12 h-12 border-4 border-red-500 border-t-transparent rounded-full animate-spin"></div>
+                    </div>
+                    <p class="yt-music-text-secondary">Mencari lirik...</p>
+                </div>
+            </div>
+
+            <!-- Error Message -->
+            <div id="error-message" class="hidden">
+                <div class="bg-red-900/20 border border-red-700/50 rounded-2xl p-4 text-center fade-in">
+                    <i class="fas fa-exclamation-triangle text-red-500 mb-2"></i>
+                    <p id="error-text" class="yt-music-text"></p>
+                </div>
+            </div>
+
+            <!-- Empty State -->
+            <div id="empty-state" class="text-center py-12">
+                <div class="yt-music-card rounded-2xl p-8 max-w-md mx-auto fade-in">
+                    <i class="fas fa-music text-4xl text-gray-600 mb-4"></i>
+                    <h3 class="text-xl font-semibold mb-2">Temukan Lirik Favoritmu</h3>
+                    <p class="yt-music-text-secondary mb-4">Cari lagu, artis, atau album untuk memulai</p>
+                    <div class="space-y-2 text-sm text-gray-500">
+                        <p><i class="fas fa-search mr-2"></i>Ketik kata kunci pencarian</p>
+                        <p><i class="fas fa-mouse-pointer mr-2"></i>Pilih dari hasil yang muncul</p>
+                        <p><i class="fas fa-play mr-2"></i>Nikmati lirik yang berjalan realtime</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Search Results Section -->
+            <div id="search-results-section" class="hidden">
+                <div class="yt-music-card rounded-2xl p-6">
+                    <h3 class="text-xl font-semibold mb-4 flex items-center">
+                        <i class="fas fa-list mr-2 yt-music-accent"></i>
+                        Hasil Pencarian
+                    </h3>
+                    <div id="search-results-content" class="space-y-3">
+                        <!-- Results will be populated here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recent Section -->
+            <div id="recent-section" class="hidden">
+                <div class="yt-music-card rounded-2xl p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-xl font-semibold flex items-center">
+                            <i class="fas fa-history mr-2 yt-music-accent"></i>
+                            Baru Saja Didengarkan
+                        </h3>
+                        <button id="clear-recent" class="text-sm text-gray-400 hover:text-gray-200 transition-colors duration-200">
+                            <i class="fas fa-trash mr-1"></i>Hapus
+                        </button>
+                    </div>
+                    <div id="recent-content" class="space-y-3">
+                        <!-- Recent tracks will be populated here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Suggested Section -->
+            <div id="suggested-section" class="hidden">
+                <div class="yt-music-card rounded-2xl p-6">
+                    <h3 class="text-xl font-semibold mb-4 flex items-center">
+                        <i class="fas fa-fire mr-2 yt-music-accent"></i>
+                        Rekomendasi Untukmu
+                    </h3>
+                    <div id="suggested-content" class="space-y-3">
+                        <!-- Suggested tracks will be populated here -->
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- Footer -->
+        <footer class="text-center mt-8 pb-4">
+            <p class="text-gray-500 text-sm">
+                Ditenagai oleh LRCLIB API • 
+                <span id="current-year" class="yt-music-accent"></span>
+            </p>
+        </footer>
+    </div>
+
+    <script>
+        // Konstanta API
+        const LRCLIB_API_BASE = 'https://lrclib.net/api';
+        
+        // Cache untuk menyimpan hasil pencarian (dengan batasan)
+        const lyricsCache = new Map();
+        const searchCache = new Map();
+        const coverCache = new Map();
+        const MAX_CACHE_SIZE = 100;
+        
+        // Data untuk recent dan suggested
+        let recentTracks = JSON.parse(localStorage.getItem('lyricflow_recent') || '[]');
+        let suggestedTracks = [];
+        
+        // Elemen DOM
+        const searchInput = document.getElementById('search-input');
+        const searchBtn = document.getElementById('search-btn');
+        const clearSearchBtn = document.getElementById('clear-search');
+        const searchResultsSection = document.getElementById('search-results-section');
+        const searchResultsContent = document.getElementById('search-results-content');
+        const recentSection = document.getElementById('recent-section');
+        const recentContent = document.getElementById('recent-content');
+        const suggestedSection = document.getElementById('suggested-section');
+        const suggestedContent = document.getElementById('suggested-content');
+        const clearRecentBtn = document.getElementById('clear-recent');
+        const loadingEl = document.getElementById('loading');
+        const errorMessageEl = document.getElementById('error-message');
+        const errorText = document.getElementById('error-text');
+        const emptyState = document.getElementById('empty-state');
+        
+        // Tab elements
+        const tabSearch = document.getElementById('tab-search');
+        const tabRecent = document.getElementById('tab-recent');
+        const tabSuggested = document.getElementById('tab-suggested');
+        
+        const lyricsContainer = document.getElementById('lyrics-container');
+        const songTitle = document.getElementById('song-title');
+        const songArtist = document.getElementById('song-artist');
+        const songAlbum = document.getElementById('song-album');
+        const lyricsEl = document.getElementById('lyrics');
+        const coverArt = document.getElementById('cover-art');
+        
+        const playerContainer = document.getElementById('player-container');
+        const player = document.getElementById('player');
+        const playerContent = document.querySelector('.player-content');
+        const minimizedPlayer = document.getElementById('minimized-player');
+        const minimizeBtn = document.getElementById('minimize-btn');
+        const playerSongTitle = document.getElementById('player-song-title');
+        const playerSongArtist = document.getElementById('player-song-artist');
+        const playerCover = document.getElementById('player-cover');
+        const thumbnailOverlay = document.getElementById('thumbnail-overlay');
+        const playBtn = document.getElementById('play-btn');
+        const playBtnIcon = playBtn.querySelector('i');
+        const minimizedPlayBtn = document.getElementById('minimized-play-btn');
+        const minimizedPlayBtnIcon = minimizedPlayBtn.querySelector('i');
+        const progressBar = document.getElementById('progress-bar');
+        const progressContainer = document.getElementById('progress-container');
+        const currentTimeEl = document.getElementById('current-time');
+        const durationEl = document.getElementById('duration');
+        
+        // Variabel state
+        let isPlaying = false;
+        let currentTime = 0;
+        let currentDuration = 0;
+        let currentLyrics = [];
+        let updateInterval = null;
+        let currentTrackId = null;
+        let searchTimeout = null;
+        let lastSearchKeyword = '';
+        let isPlayerMinimized = false;
+        let lastTap = 0;
+        let currentTab = 'search';
+        let currentCoverUrl = '';
+        
+        // Set current year
+        document.getElementById('current-year').textContent = new Date().getFullYear();
+        
+        // Inisialisasi aplikasi
+        function initializeApp() {
+            loadSuggestedTracks();
+            displayRecentTracks();
+            setupTabNavigation();
+        }
+        
+        // Setup tab navigation
+        function setupTabNavigation() {
+            tabSearch.addEventListener('click', () => switchTab('search'));
+            tabRecent.addEventListener('click', () => switchTab('recent'));
+            tabSuggested.addEventListener('click', () => switchTab('suggested'));
+        }
+        
+        // Switch between tabs
+        function switchTab(tabName) {
+            currentTab = tabName;
+            
+            // Update active tab button
+            [tabSearch, tabRecent, tabSuggested].forEach(tab => tab.classList.remove('active'));
+            document.getElementById(`tab-${tabName}`).classList.add('active');
+            
+            // Hide all sections
+            searchResultsSection.classList.add('hidden');
+            recentSection.classList.add('hidden');
+            suggestedSection.classList.add('hidden');
+            emptyState.classList.add('hidden');
+            
+            // Show appropriate section
+            switch(tabName) {
+                case 'search':
+                    if (searchInput.value.trim().length >= 2) {
+                        searchResultsSection.classList.remove('hidden');
+                    } else {
+                        emptyState.classList.remove('hidden');
+                    }
+                    break;
+                case 'recent':
+                    recentSection.classList.remove('hidden');
+                    displayRecentTracks();
+                    break;
+                case 'suggested':
+                    suggestedSection.classList.remove('hidden');
+                    displaySuggestedTracks();
+                    break;
+            }
+        }
+        
+        // Load suggested tracks (popular songs)
+        async function loadSuggestedTracks() {
+            const popularArtists = ['Taylor Swift', 'Ed Sheeran', 'Adele', 'Bruno Mars', 'Billie Eilish', 'The Weeknd', 'Ariana Grande'];
+            const randomArtist = popularArtists[Math.floor(Math.random() * popularArtists.length)];
+            
+            try {
+                const response = await fetch(`${LRCLIB_API_BASE}/search?q=${encodeURIComponent(randomArtist)}&limit=8`);
+                if (response.ok) {
+                    const data = await response.json();
+                    suggestedTracks = data.slice(0, 6); // Ambil 6 lagu pertama
+                    
+                    // Preload cover art untuk suggested tracks
+                    suggestedTracks.forEach(track => {
+                        getQuickCoverArt(track.trackName, track.artistName);
+                    });
+                }
+            } catch (error) {
+                console.error('Error loading suggested tracks:', error);
+                // Fallback tracks jika API error
+                suggestedTracks = getFallbackSuggestedTracks();
+            }
+        }
+        
+        // Fallback suggested tracks
+        function getFallbackSuggestedTracks() {
+            return [
+                {
+                    trackName: "Blinding Lights",
+                    artistName: "The Weeknd",
+                    albumName: "After Hours",
+                    duration: 200
+                },
+                {
+                    trackName: "drivers license",
+                    artistName: "Olivia Rodrigo",
+                    albumName: "SOUR",
+                    duration: 242
+                },
+                {
+                    trackName: "Save Your Tears",
+                    artistName: "The Weeknd",
+                    albumName: "After Hours",
+                    duration: 215
+                },
+                {
+                    trackName: "Levitating",
+                    artistName: "Dua Lipa",
+                    albumName: "Future Nostalgia",
+                    duration: 203
+                },
+                {
+                    trackName: "Stay",
+                    artistName: "The Kid LAROI, Justin Bieber",
+                    albumName: "F*CK LOVE 3: OVER YOU",
+                    duration: 141
+                },
+                {
+                    trackName: "good 4 u",
+                    artistName: "Olivia Rodrigo",
+                    albumName: "SOUR",
+                    duration: 178
+                }
+            ];
+        }
+        
+        // Display recent tracks
+        function displayRecentTracks() {
+            recentContent.innerHTML = '';
+            
+            if (recentTracks.length === 0) {
+                recentContent.innerHTML = `
+                    <div class="text-center py-8 text-gray-400">
+                        <i class="fas fa-history text-3xl mb-3"></i>
+                        <p>Belum ada lagu yang didengarkan</p>
+                        <p class="text-sm mt-2">Lagu yang kamu putar akan muncul di sini</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            recentTracks.slice(0, 10).forEach(track => {
+                const item = createTrackItem(track, 'recent');
+                recentContent.appendChild(item);
+            });
+        }
+        
+        // Display suggested tracks
+        function displaySuggestedTracks() {
+            suggestedContent.innerHTML = '';
+            
+            if (suggestedTracks.length === 0) {
+                suggestedContent.innerHTML = `
+                    <div class="text-center py-8 text-gray-400">
+                        <i class="fas fa-fire text-3xl mb-3"></i>
+                        <p>Memuat rekomendasi...</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            suggestedTracks.forEach(track => {
+                const item = createTrackItem(track, 'suggested');
+                suggestedContent.appendChild(item);
+            });
+        }
+        
+        // Create track item element
+        function createTrackItem(track, type) {
+            const item = document.createElement('div');
+            item.className = 'p-4 rounded-xl yt-music-hover cursor-pointer transition-all duration-200 border border-[#2f2f2f]';
+            
+            // Gunakan cached cover art atau placeholder
+            const cacheKey = `${track.trackName}-${track.artistName}`.toLowerCase();
+            const cachedCover = coverCache.get(cacheKey);
+            
+            const coverUrl = cachedCover || `https://via.placeholder.com/100/ff0000/ffffff?text=${encodeURIComponent((track.trackName || 'Unknown').substring(0, 8))}`;
+            
+            item.innerHTML = `
+                <div class="flex items-center space-x-4">
+                    <div class="w-14 h-14 rounded-xl shadow-lg overflow-hidden flex-shrink-0">
+                        <img src="${coverUrl}" alt="${track.trackName}" class="w-full h-full object-cover" 
+                             loading="lazy"
+                             onerror="this.src='https://via.placeholder.com/100/ff0000/ffffff?text=${encodeURIComponent((track.trackName || 'Unknown').substring(0, 8))}'">
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <div class="font-semibold text-lg truncate">${track.trackName || 'Unknown Title'}</div>
+                        <div class="yt-music-text-secondary truncate">${track.artistName || 'Unknown Artist'}</div>
+                        <div class="text-sm text-gray-500 truncate">${track.albumName || 'Unknown Album'}</div>
+                    </div>
+                    <div class="opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                        <i class="fas fa-chevron-right text-gray-400"></i>
+                    </div>
+                </div>
+            `;
+            
+            item.addEventListener('click', () => {
+                selectTrack(track);
+                if (type === 'suggested') {
+                    addToRecent(track);
+                }
+            });
+            
+            return item;
+        }
+        
+        // Add track to recent history
+        function addToRecent(track) {
+            // Remove if already exists
+            recentTracks = recentTracks.filter(t => 
+                !(t.trackName === track.trackName && t.artistName === track.artistName)
+            );
+            
+            // Add to beginning
+            recentTracks.unshift({
+                ...track,
+                playedAt: new Date().toISOString()
+            });
+            
+            // Keep only last 20 tracks
+            recentTracks = recentTracks.slice(0, 20);
+            
+            // Save to localStorage
+            localStorage.setItem('lyricflow_recent', JSON.stringify(recentTracks));
+            
+            // Update display if on recent tab
+            if (currentTab === 'recent') {
+                displayRecentTracks();
+            }
+        }
+        
+        // Clear recent history
+        function clearRecentHistory() {
+            recentTracks = [];
+            localStorage.setItem('lyricflow_recent', JSON.stringify([]));
+            displayRecentTracks();
+        }
+        
+        // Format waktu dari detik ke menit:detik
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = Math.floor(seconds % 60);
+            return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+        }
+        
+        // Fungsi untuk mengelola cache size
+        function manageCacheSize(cache) {
+            if (cache.size > MAX_CACHE_SIZE) {
+                const firstKey = cache.keys().next().value;
+                cache.delete(firstKey);
+            }
+        }
+        
+        // Cari lagu menggunakan LRCLIB API berdasarkan keyword
+        async function searchTracks(keyword) {
+            const cacheKey = keyword.toLowerCase();
+            lastSearchKeyword = keyword;
+            
+            // Cek cache dulu
+            if (searchCache.has(cacheKey)) {
+                return searchCache.get(cacheKey);
+            }
+            
+            try {
+                showLoading(true);
+                hideError();
+                hideEmptyState();
+                
+                const response = await fetch(
+                    `${LRCLIB_API_BASE}/search?q=${encodeURIComponent(keyword)}`
+                );
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                
+                if (!data || data.length === 0) {
+                    throw new Error('Tidak ada hasil ditemukan');
+                }
+                
+                // Preload cover art untuk hasil pencarian
+                data.slice(0, 8).forEach(track => {
+                    getQuickCoverArt(track.trackName, track.artistName);
+                });
+                
+                // Simpan ke cache dengan manajemen ukuran
+                searchCache.set(cacheKey, data);
+                manageCacheSize(searchCache);
+                
+                return data;
+                
+            } catch (error) {
+                console.error('Error searching tracks:', error);
+                showError(`Gagal mencari lagu: ${error.message}`);
+                return [];
+            } finally {
+                showLoading(false);
+            }
+        }
+        
+        // Cari cover art yang cepat dan kecil
+        async function getQuickCoverArt(trackName, artistName) {
+            const cacheKey = `${trackName}-${artistName}`.toLowerCase();
+            
+            // Cek cache dulu
+            if (coverCache.has(cacheKey)) {
+                return coverCache.get(cacheKey);
+            }
+            
+            try {
+                // Gunakan Last.fm API untuk cover art yang lebih cepat
+                // Note: Ini adalah placeholder - di production perlu API key
+                const lastFmUrl = `https://ws.audioscrobbler.com/2.0/?method=track.getInfo&api_key=demo&artist=${encodeURIComponent(artistName)}&track=${encodeURIComponent(trackName)}&format=json&autocorrect=1`;
+                
+                // Karena Last.fm memerlukan API key, kita gunakan placeholder dengan ukuran kecil
+                const smallCoverUrl = `https://via.placeholder.com/150/ff0000/ffffff?text=${encodeURIComponent(trackName.substring(0, 10))}`;
+                
+                // Simpan ke cache
+                coverCache.set(cacheKey, smallCoverUrl);
+                manageCacheSize(coverCache);
+                
+                return smallCoverUrl;
+                
+            } catch (error) {
+                console.error('Error getting quick cover art:', error);
+                const fallbackUrl = `https://via.placeholder.com/150/ff0000/ffffff?text=${encodeURIComponent(trackName.substring(0, 10))}`;
+                coverCache.set(cacheKey, fallbackUrl);
+                return fallbackUrl;
+            }
+        }
+        
+        // Cari cover art high quality (untuk main view)
+        async function getHighQualityCoverArt(trackName, artistName, albumName) {
+            const cacheKey = `${trackName}-${artistName}-hq`.toLowerCase();
+            
+            // Cek cache dulu
+            if (coverCache.has(cacheKey)) {
+                return coverCache.get(cacheKey);
+            }
+            
+            try {
+                // Coba berbagai sumber cover art
+                const sources = [
+                    `https://api.deezer.com/search?q=${encodeURIComponent(`${trackName} ${artistName}`)}`,
+                    `https://itunes.apple.com/search?term=${encodeURIComponent(`${trackName} ${artistName}`)}&entity=song&limit=1`
+                ];
+                
+                for (const source of sources) {
+                    try {
+                        const response = await fetch(source);
+                        if (response.ok) {
+                            const data = await response.json();
+                            if (data.data && data.data[0] && data.data[0].album && data.data[0].album.cover_medium) {
+                                // Deezer
+                                const coverUrl = data.data[0].album.cover_medium;
+                                coverCache.set(cacheKey, coverUrl);
+                                return coverUrl;
+                            } else if (data.results && data.results[0] && data.results[0].artworkUrl100) {
+                                // iTunes - upgrade ke ukuran 300x300
+                                const coverUrl = data.results[0].artworkUrl100.replace('100x100', '300x300');
+                                coverCache.set(cacheKey, coverUrl);
+                                return coverUrl;
+                            }
+                        }
+                    } catch (error) {
+                        console.log(`Source ${source} failed, trying next...`);
+                        continue;
+                    }
+                }
+                
+                // Fallback ke placeholder yang lebih besar
+                const fallbackUrl = `https://via.placeholder.com/300/ff0000/ffffff?text=${encodeURIComponent(trackName.substring(0, 15))}`;
+                coverCache.set(cacheKey, fallbackUrl);
+                return fallbackUrl;
+                
+            } catch (error) {
+                console.error('Error getting high quality cover art:', error);
+                const fallbackUrl = `https://via.placeholder.com/300/ff0000/ffffff?text=${encodeURIComponent(trackName.substring(0, 15))}`;
+                coverCache.set(cacheKey, fallbackUrl);
+                return fallbackUrl;
+            }
+        }
+        
+        // Update cover art di UI
+        function updateCoverArt(imageUrl, element, isHighQuality = false) {
+            if (imageUrl && !imageUrl.includes('placeholder.com')) {
+                element.innerHTML = `<img src="${imageUrl}" alt="Cover Art" class="w-full h-full object-cover" 
+                    ${isHighQuality ? 'loading="eager"' : 'loading="lazy"'}
+                    onerror="this.style.display='none'; this.parentElement.innerHTML='<div class=\"cover-placeholder w-full h-full flex items-center justify-center\"><i class=\"fas fa-music text-white text-3xl\"></i></div>'">`;
+            } else {
+                element.innerHTML = `<div class="cover-placeholder w-full h-full flex items-center justify-center">
+                    <i class="fas fa-music text-white ${element === coverArt ? 'text-3xl' : 'text-sm'}"></i>
+                </div>`;
+            }
+        }
+        
+        // Update thumbnail overlay
+        function updateThumbnailOverlay(imageUrl) {
+            currentCoverUrl = imageUrl;
+            if (imageUrl && !imageUrl.includes('placeholder.com')) {
+                thumbnailOverlay.innerHTML = `<img src="${imageUrl}" alt="Thumbnail" class="w-full h-full object-cover" 
+                    onerror="this.style.display='none'; this.parentElement.innerHTML='<div class=\"cover-placeholder w-full h-full flex items-center justify-center\"><i class=\"fas fa-music text-white text-sm\"></i></div>'">`;
+            } else {
+                thumbnailOverlay.innerHTML = `<div class="cover-placeholder w-full h-full flex items-center justify-center">
+                    <i class="fas fa-music text-white text-sm"></i>
+                </div>`;
+            }
+        }
+        
+        // Tampilkan hasil pencarian di section bawah
+        function displaySearchResultsSection(tracks) {
+            searchResultsContent.innerHTML = '';
+            
+            if (tracks.length === 0) {
+                searchResultsContent.innerHTML = `
+                    <div class="text-center py-8 text-gray-400">
+                        <i class="fas fa-search text-3xl mb-3"></i>
+                        <p>Tidak ada hasil ditemukan untuk "${lastSearchKeyword}"</p>
+                    </div>
+                `;
+            } else {
+                tracks.forEach(track => {
+                    const item = createTrackItem(track, 'search');
+                    searchResultsContent.appendChild(item);
+                });
+            }
+            
+            searchResultsSection.classList.remove('hidden');
+        }
+        
+        // Pilih track dari hasil pencarian
+        function selectTrack(track) {
+            searchInput.value = `${track.trackName} - ${track.artistName}`;
+            loadTrackDetails(track);
+            
+            // Sembunyikan hasil pencarian section
+            searchResultsSection.classList.add('hidden');
+            
+            // Add to recent history
+            addToRecent(track);
+        }
+        
+        // Ambil detail track lengkap (untuk mendapatkan lirik)
+        async function loadTrackDetails(track) {
+            try {
+                showLoading(true);
+                hideError();
+                hideEmptyState();
+                
+                // Jika track sudah memiliki ID, gunakan endpoint get
+                let trackData;
+                if (track.id) {
+                    const response = await fetch(`${LRCLIB_API_BASE}/get/${track.id}`);
+                    if (response.ok) {
+                        trackData = await response.json();
+                    }
+                }
+                
+                // Jika tidak berhasil, gunakan data yang sudah ada
+                if (!trackData) {
+                    trackData = track;
+                }
+                
+                // Update UI dengan info lagu
+                updatePlayerInfo(trackData);
+                
+                // Set durasi
+                currentDuration = trackData.duration || 180;
+                durationEl.textContent = formatTime(currentDuration);
+                
+                // Parse dan simpan lirik
+                const lrcText = trackData.syncedLyrics || trackData.plainLyrics;
+                currentLyrics = parseLRC(lrcText);
+                
+                // Tampilkan semua lirik
+                displayAllLyrics();
+                
+                // Reset player
+                resetPlayer();
+                
+                // Tampilkan lyrics container dan player
+                lyricsContainer.classList.remove('hidden');
+                playerContainer.classList.remove('hidden');
+                hideEmptyState();
+                
+                currentTrackId = trackData.id;
+                
+                // Cari dan tampilkan cover art (high quality untuk main view dan player)
+                loadCoverArt(trackData);
+                
+                // Set scroll ke posisi awal dengan ikon nada
+                setTimeout(() => {
+                    scrollToInitialPosition();
+                }, 100);
+                
+            } catch (error) {
+                console.error('Error loading track details:', error);
+                showError(`Gagal memuat detail lagu: ${error.message}`);
+            } finally {
+                showLoading(false);
+            }
+        }
+        
+        // Load cover art untuk track
+        async function loadCoverArt(trackData) {
+            try {
+                // Gunakan high quality cover untuk main view dan player
+                const coverUrl = await getHighQualityCoverArt(
+                    trackData.trackName,
+                    trackData.artistName,
+                    trackData.albumName
+                );
+                
+                // Update cover art di main container dan player
+                updateCoverArt(coverUrl, coverArt, true);
+                updateCoverArt(coverUrl, playerCover, true);
+                updateThumbnailOverlay(coverUrl);
+                
+            } catch (error) {
+                console.error('Error loading cover art:', error);
+                // Tetap gunakan placeholder jika gagal
+                updateCoverArt(null, coverArt, true);
+                updateCoverArt(null, playerCover, true);
+                updateThumbnailOverlay(null);
+            }
+        }
+        
+        // Update player info
+        function updatePlayerInfo(trackData) {
+            const title = trackData.trackName || 'Unknown Title';
+            const artist = trackData.artistName || 'Unknown Artist';
+            const album = trackData.albumName || 'Unknown Album';
+            
+            songTitle.textContent = title;
+            songArtist.textContent = artist;
+            songAlbum.textContent = album;
+            playerSongTitle.textContent = title;
+            playerSongArtist.textContent = artist;
+        }
+        
+        // Parse LRC format yang lebih baik
+        function parseLRC(lrcText) {
+            if (!lrcText) return [];
+            
+            const lines = lrcText.split('\n');
+            const lyrics = [];
+            
+            lines.forEach(line => {
+                // Handle both [mm:ss.xx] and [mm:ss] formats
+                const matches = line.match(/\[(\d+):(\d+)(?:\.(\d+))?\](.*)/);
+                if (matches) {
+                    const minutes = parseInt(matches[1]);
+                    const seconds = parseInt(matches[2]);
+                    const milliseconds = matches[3] ? parseInt(matches[3].padEnd(2, '0')) / 100 : 0;
+                    const text = matches[4].trim();
+                    const timestamp = minutes * 60 + seconds + milliseconds;
+                    
+                    if (text) {
+                        lyrics.push({ time: timestamp, text: text });
+                    }
+                }
+            });
+            
+            return lyrics.sort((a, b) => a.time - b.time);
+        }
+        
+        // Tampilkan semua lirik dengan click handler
+        function displayAllLyrics() {
+            lyricsEl.innerHTML = '';
+            
+            if (currentLyrics.length === 0) {
+                lyricsEl.innerHTML = `
+                    <div class="text-center py-8 text-gray-400">
+                        <i class="fas fa-music text-4xl mb-4"></i>
+                        <p>Lirik tidak tersedia untuk lagu ini</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            // Tambahkan padding atas untuk ikon nada awal
+            const musicNoteStart = document.createElement('div');
+            musicNoteStart.className = 'lyric-line music-icon-section py-8 active-lyric-container music-note-float';
+            musicNoteStart.innerHTML = `
+                <div class="text-center">
+                    <i class="fas fa-music text-4xl text-red-500 mb-2"></i>
+                    <p class="text-sm text-gray-400">Tekan play untuk memulai</p>
+                </div>
+            `;
+            musicNoteStart.dataset.time = -1; // Time khusus untuk ikon nada
+            lyricsEl.appendChild(musicNoteStart);
+            
+            // Tambahkan semua lirik
+            currentLyrics.forEach((line, index) => {
+                const lineEl = document.createElement('div');
+                lineEl.className = 'lyric-line transition-all duration-300 opacity-70 cursor-pointer p-3 rounded-lg hover:bg-[#2a2a2a] w-full text-center active-lyric-container';
+                lineEl.textContent = line.text;
+                lineEl.dataset.time = line.time;
+                lineEl.dataset.index = index;
+                
+                lineEl.addEventListener('click', () => {
+                    if (currentDuration > 0) {
+                        // Highlight feedback
+                        lineEl.classList.add('highlight');
+                        setTimeout(() => {
+                            lineEl.classList.remove('highlight');
+                        }, 300);
+                        
+                        currentTime = line.time;
+                        updateProgressBar();
+                        updateLyrics();
+                    }
+                });
+                
+                lyricsEl.appendChild(lineEl);
+            });
+            
+            // Tambahkan ikon musik di akhir
+            const endIcon = document.createElement('div');
+            endIcon.className = 'lyric-line music-icon-section py-8 active-lyric-container';
+            endIcon.innerHTML = `
+                <div class="text-center">
+                    <i class="fas fa-music text-3xl text-red-500 mb-2"></i>
+                    <p class="text-sm text-gray-400">Akhir Lagu</p>
+                </div>
+            `;
+            endIcon.dataset.time = currentDuration + 1; // Time khusus untuk ikon akhir
+            lyricsEl.appendChild(endIcon);
+        }
+        
+        // Set scroll ke posisi awal dengan ikon nada di tengah
+        function scrollToInitialPosition() {
+            const lyricsScrollContainer = document.querySelector('.lyrics-scroll-container');
+            if (!lyricsScrollContainer) return;
+            
+            // Scroll ke posisi dimana ikon nada berada di tengah
+            const musicNote = document.querySelector('.music-note-float');
+            if (musicNote) {
+                const noteTop = musicNote.offsetTop;
+                const containerHeight = lyricsScrollContainer.clientHeight;
+                const noteHeight = musicNote.offsetHeight;
+                
+                lyricsScrollContainer.scrollTop = noteTop - (containerHeight / 2) + (noteHeight / 2);
+            }
+        }
+        
+        // Reset player state
+        function resetPlayer() {
+            isPlaying = false;
+            currentTime = 0;
+            updateProgressBar();
+            playBtnIcon.className = 'fas fa-play';
+            minimizedPlayBtnIcon.className = 'fas fa-play';
+            
+            if (updateInterval) {
+                clearInterval(updateInterval);
+                updateInterval = null;
+            }
+            
+            const lyricLines = document.querySelectorAll('.lyric-line');
+            lyricLines.forEach(line => {
+                line.classList.remove('active', 'text-red-500', 'font-semibold');
+            });
+            
+            // Highlight ikon nada awal
+            updateLyrics();
+        }
+        
+        // Update progress bar
+        function updateProgressBar() {
+            const progressPercent = (currentTime / currentDuration) * 100;
+            progressBar.style.width = `${Math.min(progressPercent, 100)}%`;
+            currentTimeEl.textContent = formatTime(currentTime);
+        }
+        
+        // Memulai atau menghentikan pemutaran
+        function togglePlay() {
+            if (currentDuration <= 0) return;
+            
+            isPlaying = !isPlaying;
+            
+            if (isPlaying) {
+                playBtnIcon.className = 'fas fa-pause';
+                minimizedPlayBtnIcon.className = 'fas fa-pause';
+                if (!updateInterval) {
+                    updateInterval = setInterval(updateProgress, 100);
+                }
+            } else {
+                playBtnIcon.className = 'fas fa-play';
+                minimizedPlayBtnIcon.className = 'fas fa-play';
+                if (updateInterval) {
+                    clearInterval(updateInterval);
+                    updateInterval = null;
+                }
+            }
+        }
+        
+        // Memperbarui progress bar
+        function updateProgress() {
+            if (!isPlaying) return;
+            
+            currentTime += 0.1;
+            
+            if (currentTime >= currentDuration) {
+                currentTime = 0;
+                isPlaying = false;
+                playBtnIcon.className = 'fas fa-play';
+                minimizedPlayBtnIcon.className = 'fas fa-play';
+                if (updateInterval) {
+                    clearInterval(updateInterval);
+                    updateInterval = null;
+                }
+            }
+            
+            updateProgressBar();
+            updateLyrics();
+        }
+        
+        // Memperbarui lirik yang sedang aktif dengan posisi di tengah
+        function updateLyrics() {
+            const lyricLines = document.querySelectorAll('.lyric-line');
+            const musicIcons = document.querySelectorAll('.music-icon-section');
+            
+            // Reset semua lirik dan ikon
+            lyricLines.forEach(line => {
+                line.classList.remove('active', 'text-red-500', 'font-semibold', 'opacity-100');
+                line.classList.add('opacity-70');
+            });
+            
+            let activeLine = null;
+            
+            // Jika waktu 0 atau sebelum lirik pertama, highlight ikon nada
+            if (currentTime === 0 || (currentLyrics.length > 0 && currentTime < currentLyrics[0].time)) {
+                activeLine = document.querySelector('.music-note-float');
+            } else {
+                // Cari lirik aktif berdasarkan waktu
+                for (let i = currentLyrics.length - 1; i >= 0; i--) {
+                    if (currentTime >= currentLyrics[i].time) {
+                        // +1 karena ada ikon di awal
+                        const lineIndex = i + 1;
+                        if (lineIndex < lyricLines.length) {
+                            activeLine = lyricLines[lineIndex];
+                        }
+                        break;
+                    }
+                }
+            }
+            
+            // Jika di akhir lagu, highlight ikon akhir
+            if (currentTime >= currentDuration - 1) {
+                activeLine = document.querySelectorAll('.music-icon-section')[1];
+            }
+            
+            if (activeLine) {
+                activeLine.classList.add('active', 'text-red-500', 'font-semibold', 'opacity-100');
+                activeLine.classList.remove('opacity-70');
+                
+                // Smooth scroll untuk posisikan elemen aktif di tengah container
+                const lyricsScrollContainer = document.querySelector('.lyrics-scroll-container');
+                if (lyricsScrollContainer) {
+                    const lineTop = activeLine.offsetTop;
+                    const containerHeight = lyricsScrollContainer.clientHeight;
+                    const lineHeight = activeLine.offsetHeight;
+                    
+                    // Scroll ke posisi dimana elemen aktif berada di tengah container
+                    lyricsScrollContainer.scrollTo({
+                        top: lineTop - (containerHeight / 2) + (lineHeight / 2),
+                        behavior: 'smooth'
+                    });
+                }
+            }
+        }
+        
+        // Mengatur progress bar ketika diklik
+        function setProgress(e) {
+            if (currentDuration <= 0) return;
+            
+            const width = progressContainer.clientWidth;
+            const clickX = e.offsetX;
+            
+            currentTime = (clickX / width) * currentDuration;
+            updateProgressBar();
+            updateLyrics();
+        }
+        
+        // Toggle minimize player
+        function toggleMinimizePlayer() {
+            isPlayerMinimized = !isPlayerMinimized;
+            
+            if (isPlayerMinimized) {
+                player.classList.add('player-minimized');
+                playerContent.classList.add('hidden');
+                minimizedPlayer.classList.remove('hidden');
+                
+                // Add pulse animation to thumbnail
+                thumbnailOverlay.classList.add('thumbnail-pulse');
+            } else {
+                player.classList.remove('player-minimized');
+                playerContent.classList.remove('hidden');
+                minimizedPlayer.classList.add('hidden');
+                
+                // Remove pulse animation
+                thumbnailOverlay.classList.remove('thumbnail-pulse');
+            }
+        }
+        
+        // Handle double tap untuk maximize player (pada thumbnail)
+        function handleThumbnailDoubleTap() {
+            const currentTime = new Date().getTime();
+            const tapLength = currentTime - lastTap;
+            
+            if (tapLength < 500 && tapLength > 0) {
+                toggleMinimizePlayer();
+            }
+            
+            lastTap = currentTime;
+        }
+        
+        // Toggle clear search button visibility
+        function toggleClearSearchButton() {
+            if (searchInput.value.length > 0) {
+                clearSearchBtn.classList.remove('hidden');
+            } else {
+                clearSearchBtn.classList.add('hidden');
+            }
+        }
+        
+        // Clear search input
+        function clearSearchInput() {
+            searchInput.value = '';
+            searchInput.focus();
+            toggleClearSearchButton();
+            searchResultsSection.classList.add('hidden');
+            
+            if (!lyricsContainer.classList.contains('hidden')) {
+                hideEmptyState();
+            } else {
+                emptyState.classList.remove('hidden');
+            }
+        }
+        
+        // UI Helper functions
+        function showLoading(show) {
+            if (show) {
+                loadingEl.classList.remove('hidden');
+            } else {
+                loadingEl.classList.add('hidden');
+            }
+        }
+        
+        function showError(message) {
+            errorText.textContent = message;
+            errorMessageEl.classList.remove('hidden');
+        }
+        
+        function hideError() {
+            errorMessageEl.classList.add('hidden');
+        }
+        
+        function hideEmptyState() {
+            emptyState.classList.add('hidden');
+        }
+        
+        // Event listeners
+        searchBtn.addEventListener('click', async () => {
+            const keyword = searchInput.value.trim();
+            
+            if (keyword) {
+                const results = await searchTracks(keyword);
+                displaySearchResultsSection(results);
+                switchTab('search');
+            }
+        });
+        
+        // Real-time search dengan debounce
+        searchInput.addEventListener('input', () => {
+            const keyword = searchInput.value.trim();
+            toggleClearSearchButton();
+            
+            if (searchTimeout) {
+                clearTimeout(searchTimeout);
+            }
+            
+            searchTimeout = setTimeout(async () => {
+                if (keyword.length >= 2) {
+                    const results = await searchTracks(keyword);
+                    displaySearchResultsSection(results);
+                    switchTab('search');
+                } else {
+                    searchResultsSection.classList.add('hidden');
+                    if (currentTab === 'search') {
+                        if (!lyricsContainer.classList.contains('hidden')) {
+                            hideEmptyState();
+                        } else {
+                            emptyState.classList.remove('hidden');
+                        }
+                    }
+                }
+            }, 500);
+        });
+        
+        // Clear search input
+        clearSearchBtn.addEventListener('click', clearSearchInput);
+        
+        // Clear recent history
+        clearRecentBtn.addEventListener('click', clearRecentHistory);
+        
+        // Enter key support untuk search
+        searchInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                searchBtn.click();
+            }
+        });
+        
+        // Player controls
+        playBtn.addEventListener('click', togglePlay);
+        minimizedPlayBtn.addEventListener('click', togglePlay);
+        progressContainer.addEventListener('click', setProgress);
+        
+        // Minimize player
+        minimizeBtn.addEventListener('click', toggleMinimizePlayer);
+        
+        // Double tap to maximize minimized player (on thumbnail)
+        thumbnailOverlay.addEventListener('click', handleThumbnailDoubleTap);
+        
+        // Focus search input on load
+        window.addEventListener('load', () => {
+            searchInput.focus();
+            initializeApp();
+        });
+
+        // Clean up interval ketika halaman ditutup
+        window.addEventListener('beforeunload', () => {
+            if (updateInterval) {
+                clearInterval(updateInterval);
+            }
+        });
+    </script>
+</body>
+</html>
